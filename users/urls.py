@@ -16,11 +16,9 @@ urlpatterns = [
     path('cartoes/', views.listar_cartoes, name='listar_cartoes'),    
     path('cartoes/solicitar/<int:cartao_id>/', views.solicitar_cartao, name='solicitar_cartao'),
     path("meus-cartoes/", views.meus_cartoes, name="meus_cartoes"),
-
     path("gerente/solicitacoes-cartoes/", views.visualizar_solicitacoes_cartoes, name="solicitacoes_cartoes"),
     path(
-        "gerente/solicitacoes-cartoes/<int:solicitacao_id>/<str:acao>/",
-        views.aprovar_ou_negar_cartao,
-        name="aprovar_ou_negar_cartao"
-    ),
+        "gerente/solicitacoes-cartoes/<int:solicitacao_id>/<str:acao>/", views.aprovar_ou_negar_cartao,name="aprovar_ou_negar_cartao"),
+    path('pagamento-carrinho/', views.pagamento_carrinho, name='pagamento_carrinho'),
+    path('confirmar-pagamento-carrinho/', views.confirmar_pagamento_carrinho, name='confirmar_pagamento_carrinho'),
 ]

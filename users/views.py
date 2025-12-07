@@ -8,6 +8,7 @@ from django.db.models import Sum
 from .forms import SolicitacaoCreditoForm
 from decimal import Decimal
 from django.core.exceptions import ValidationError
+from loja.models import Carrinho
 
 # Create your views here.
 def view_cadastro(request):
@@ -20,14 +21,12 @@ def view_cadastro(request):
         telefone = request.POST.get('telefone')
         tipo_de_conta = request.POST.get('tipo_de_conta')
 
-        # Converte a data de nascimento para o tipo Date
         try:
             data_de_nascimento = datetime.strptime(data_str, "%Y-%m-%d").date()
         except (ValueError, TypeError):
             messages.error(request, 'Data de nascimento inválida!')
             return render(request, 'users/cadastro/index.html')
 
-        # Verifica se já existe e-mail ou CPF cadastrados
         if Cliente.objects.filter(email=email).exists():
             messages.error(request, 'Este e-mail já está cadastrado!')
             return render(request, 'users/cadastro/index.html')
@@ -58,11 +57,9 @@ def view_login(request):
 
         user = None
 
-        # Primeiro tenta achar um gerente
         try:
             user = Gerente.objects.get(email=email)
         except Gerente.DoesNotExist:
-            # Se não for gerente, tenta achar um cliente
             try:
                 user = Cliente.objects.get(email=email)
             except Cliente.DoesNotExist:
@@ -72,7 +69,6 @@ def view_login(request):
                     {"error": "Usuário ou senha inválidos"}
                 )
 
-        # Verifica senha criptografada
         if check_password(password, user.password):
             request.session["user_id"] = user.id
             request.session["admUser"] = user.admUser
@@ -97,12 +93,10 @@ def view_perfil(request):
         user = Gerente.objects.get(id=user_id)
         clientes = user.clientes.all()
         
-        # Separar clientes por status
         clientes_ativos = clientes.filter(status_conta='ativa')
         clientes_inativos = clientes.filter(status_conta='inativa')
         clientes_bloqueados = clientes.filter(status_conta='bloqueada')
         
-        # Somatório de saldo apenas dos ativos
         saldo_total = clientes_ativos.aggregate(total=Sum('saldo'))['total'] or 0
 
         return render(
@@ -118,7 +112,6 @@ def view_perfil(request):
             }
         )
 
-    # Se for cliente
     user = Cliente.objects.get(id=user_id)
     return render(request, "users/perfil/cliente/index.html", {"user": user})
 
@@ -132,7 +125,6 @@ def view_cliente_detalhes(request, cliente_id):
 
     cliente = Cliente.objects.get(id=cliente_id)
 
-    # 🔹 Se o gerente enviou o formulário
     if request.method == "POST":
         cliente.username = request.POST.get("username")
         cliente.cpf = request.POST.get("cpf")
@@ -161,7 +153,7 @@ def solicitar_credito(request):
             solicitacao.cliente = cliente
             solicitacao.gerente = cliente.gerente_responsavel
             solicitacao.save()
-            return redirect('users:perfil')  # ajuste para sua rota
+            return redirect('users:perfil')
     else:
         form = SolicitacaoCreditoForm()
 
@@ -173,7 +165,6 @@ def lista_solicitacoes_gerente(request):
     solicitacoes = SolicitacaoCredito.objects.filter(gerente=gerente).order_by('-data_solicitacao')
 
     return render(request, 'users/perfil/gerente/solicitacoes.html', {'gerente': gerente, 'solicitacoes': solicitacoes})
-
 
 def responder_solicitacao(request, solicitacao_id):
     solicitacao = get_object_or_404(SolicitacaoCredito, id=solicitacao_id)
@@ -196,7 +187,6 @@ def responder_solicitacao(request, solicitacao_id):
     return render(request, 'users/perfil/gerente/responder_solicitacao.html', {'solicitacao': solicitacao})
 
 def transferencia(request):
-    # Garante que o usuário está logado e é um cliente
     if "user_id" not in request.session:
         return redirect("users:login")
 
@@ -211,26 +201,22 @@ def transferencia(request):
         cpf_destinatario = request.POST.get("cpf", "").strip()
         valor = request.POST.get("valor", "").strip()
 
-        # Verifica campos obrigatórios
         if not cpf_destinatario or not valor:
             messages.error(request, "Preencha todos os campos.")
             return redirect("users:transferencia")
 
-        # Valida o valor informado
         try:
             valor = Decimal(valor)
         except:
             messages.error(request, "Valor inválido.")
             return redirect("users:transferencia")
 
-        # Busca o destinatário pelo CPF
         try:
             destinatario = Cliente.objects.get(cpf=cpf_destinatario)
         except Cliente.DoesNotExist:
             messages.error(request, "CPF do destinatário não encontrado.")
             return redirect("users:transferencia")
 
-        # Cria a transferência
         transferencia = Transferencia(
             remetente=remetente,
             destinatario=destinatario,
@@ -243,21 +229,17 @@ def transferencia(request):
                 request,
                 f"Transferência de R$ {valor:.2f} para {destinatario.username} realizada com sucesso!"
             )
-            # Mantém o usuário na mesma página após a transferência
             return redirect("users:transferencia")
 
         except ValidationError as e:
-            # Captura mensagens do modelo (ex: saldo insuficiente, transferência para si mesmo)
             for msg in e.messages:
                 messages.error(request, msg)
         except Exception as e:
             messages.error(request, f"Erro ao processar transferência: {e}")
 
-    # Renderiza a página (tanto GET quanto erros no POST)
     return render(request, "users/perfil/cliente/transferencia.html", {"user": remetente})
 
 def extrato(request):
-    # Garante que o usuário está logado e é um cliente
     if "user_id" not in request.session:
         return redirect("users:login")
 
@@ -266,14 +248,11 @@ def extrato(request):
         messages.error(request, "Apenas clientes podem acessar o extrato.")
         return redirect("users:perfil")
 
-    # Pega o cliente logado
     cliente = get_object_or_404(Cliente, id=request.session["user_id"])
 
-    # Busca transferências enviadas e recebidas
     transferencias_enviadas = cliente.transferencias_enviadas.all()
     transferencias_recebidas = cliente.transferencias_recebidas.all()
 
-    # Combina e ordena por data
     todas_transferencias = sorted(
         list(transferencias_enviadas) + list(transferencias_recebidas),
         key=lambda t: t.data_transferencia,
@@ -293,7 +272,6 @@ def listar_cartoes(request):
     cliente = get_object_or_404(Cliente, id=request.session["user_id"])
     cartoes = Cartao.objects.all()
 
-    # Separar cartões por tipo
     cartao_debito = next((c for c in cartoes if c.tipo == 'debito'), None)
     creditos = [c for c in cartoes if c.tipo == 'credito']
 
@@ -314,7 +292,6 @@ def solicitar_cartao(request, cartao_id):
     cliente = get_object_or_404(Cliente, id=request.session["user_id"])
     cartao = get_object_or_404(Cartao, id=cartao_id)
 
-    # 🔒 Impede solicitações duplicadas do mesmo cartão (pendente ou aprovado)
     solicitacao_existente = CartaoCliente.objects.filter(
         cliente=cliente, 
         cartao=cartao
@@ -343,7 +320,6 @@ def solicitar_cartao(request, cartao_id):
     }) 
 
 def meus_cartoes(request):
-    # Garante que o usuário está logado e é um cliente
     if "user_id" not in request.session:
         return redirect("users:login")
 
@@ -352,10 +328,8 @@ def meus_cartoes(request):
         messages.error(request, "Apenas clientes podem visualizar seus cartões.")
         return redirect("users:perfil")
 
-    # Busca o cliente logado
     cliente = get_object_or_404(Cliente, id=request.session["user_id"])
 
-    # Busca os cartões conforme o status
     cartoes_pendentes = CartaoCliente.objects.filter(cliente=cliente, status="pendente")
     cartoes_aprovados = CartaoCliente.objects.filter(cliente=cliente, status="aprovado")
     cartoes_negados = CartaoCliente.objects.filter(cliente=cliente, status="negado")
@@ -369,12 +343,7 @@ def meus_cartoes(request):
 
     return render(request, "users/perfil/cliente/meus_cartoes.html", context)
 
-from django.shortcuts import render, redirect
-from django.contrib import messages
-from users.models import CartaoCliente, Gerente
-
 def visualizar_solicitacoes_cartoes(request):
-    # Garante que o gerente está logado
     if "user_id" not in request.session or not request.session.get("admUser", False):
         messages.error(request, "Apenas gerentes podem acessar esta página.")
         return redirect("users:login")
@@ -387,7 +356,6 @@ def visualizar_solicitacoes_cartoes(request):
         messages.error(request, "Gerente não encontrado.")
         return redirect("users:login")
 
-    # Pega TODAS as solicitações de cartões de clientes desse gerente
     solicitacoes = CartaoCliente.objects.filter(
         cliente__gerente_responsavel=gerente
     ).select_related("cliente", "cartao").order_by("-data_solicitacao")
@@ -398,12 +366,7 @@ def visualizar_solicitacoes_cartoes(request):
     }
     return render(request, "users/perfil/gerente/solicitacoes_cartoes.html", context)
 
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib import messages
-from users.models import CartaoCliente, Gerente
-
 def aprovar_ou_negar_cartao(request, solicitacao_id, acao):
-    # Verifica se o gerente está logado
     if "user_id" not in request.session or not request.session.get("admUser", False):
         messages.error(request, "Apenas gerentes podem realizar essa ação.")
         return redirect("users:login")
@@ -419,7 +382,6 @@ def aprovar_ou_negar_cartao(request, solicitacao_id, acao):
         messages.warning(request, f"Essa solicitação já foi {solicitacao.status}.")
         return redirect("perfil:solicitacoes_cartoes")
 
-    # Atualiza status
     if acao == "aprovar":
         solicitacao.status = "aprovado"
         solicitacao.resposta_gerente = "Solicitação aprovada pelo gerente."
@@ -431,3 +393,102 @@ def aprovar_ou_negar_cartao(request, solicitacao_id, acao):
     solicitacao.save()
     messages.success(request, f"Solicitação {acao}ada com sucesso!")
     return redirect("users:solicitacoes_cartoes")
+
+def pagamento_carrinho(request):
+    if "user_id" not in request.session:
+        return redirect("users:login")
+
+    admUser = request.session.get("admUser", False)
+    if admUser:
+        messages.error(request, "Apenas clientes podem acessar esta página.")
+        return redirect("users:perfil")
+
+    cliente = get_object_or_404(Cliente, id=request.session["user_id"])
+
+    carrinho = None
+    cartoes = None
+    saldo = cliente.saldo
+
+    if request.method == "POST":
+        codigo = request.POST.get("codigo", "").strip()
+        if codigo:
+            try:
+                carrinho = Carrinho.objects.get(codigo=codigo)
+                cartoes = CartaoCliente.objects.filter(cliente=cliente, status="aprovado").select_related("cartao")
+            except (Carrinho.DoesNotExist, ValueError, ValidationError):
+                # Captura casos onde o UUID é inválido ou não existe
+                messages.error(request, "Código inválido ou carrinho não encontrado. Verifique o valor informado.")
+                carrinho = None
+                cartoes = None
+        else:
+            messages.error(request, "Informe o código do carrinho para buscar.")
+
+    return render(request, "users/perfil/cliente/pagamento_carrinho.html", {
+        "carrinho": carrinho,
+        "cartoes": cartoes,
+        "saldo": saldo,
+        "creditos": cliente.creditos,
+    })
+
+def confirmar_pagamento_carrinho(request):
+    if request.method != "POST":
+        return redirect("users:pagamento_carrinho")
+
+    if "user_id" not in request.session:
+        return redirect("users:login")
+
+    admUser = request.session.get("admUser", False)
+    if admUser:
+        messages.error(request, "Apenas clientes podem realizar pagamentos.")
+        return redirect("users:perfil")
+
+    cliente = get_object_or_404(Cliente, id=request.session["user_id"])
+
+    codigo = request.POST.get("codigo", "").strip()
+    cartao_id = request.POST.get("cartao_id")
+
+    if not codigo or not cartao_id:
+        messages.error(request, "Código do carrinho e cartão são obrigatórios.")
+        return redirect("users:pagamento_carrinho")
+
+    try:
+        carrinho = Carrinho.objects.get(codigo=codigo)
+    except (Carrinho.DoesNotExist, ValueError, ValidationError):
+        messages.error(request, "Código inválido ou carrinho não encontrado.")
+        return redirect("users:pagamento_carrinho")
+
+    try:
+        cartao_cliente = CartaoCliente.objects.select_related("cartao").get(id=cartao_id, cliente=cliente, status="aprovado")
+    except CartaoCliente.DoesNotExist:
+        messages.error(request, "Cartão inválido ou não pertence a este usuário.")
+        return redirect("users:pagamento_carrinho")
+
+    total = Decimal(carrinho.total)
+
+    tipo = cartao_cliente.cartao.tipo
+
+    if tipo == "debito":
+        if cliente.saldo < total:
+            messages.error(request, "Saldo insuficiente para pagamento no débito.")
+            return redirect("users:pagamento_carrinho")
+
+        cliente.saldo = cliente.saldo - total
+        cliente.save()
+        messages.success(request, f"Pagamento de R$ {total:.2f} realizado com sucesso (débito).")
+
+    else:
+        disponivel = cliente.creditos or Decimal('0.00')
+        if disponivel < total:
+            messages.error(request, "Crédito insuficiente para pagamento no cartão de crédito.")
+            return redirect("users:pagamento_carrinho")
+
+        cliente.creditos = disponivel - total
+        cliente.save()
+        messages.success(request, f"Pagamento de R$ {total:.2f} realizado no crédito. Limite restante: R$ {cliente.creditos:.2f}")
+
+    try:
+        carrinho.delete()
+    except Exception:
+        pass
+
+    return redirect("users:perfil")

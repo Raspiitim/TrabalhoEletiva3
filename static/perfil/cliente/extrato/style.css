@@ -1,9 +1,3 @@
-/* ===============================
-   Extrato - OdinBank
-   Tema: Dark Azul + Dourado
-   =============================== */
-
-/* RESET BÁSICO */
 * {
     margin: 0;
     padding: 0;
@@ -11,19 +5,19 @@
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
-/* VARIÁVEIS DE CORES */
 :root {
-    --primary-color: #FFD700; /* Dourado */
-    --secondary-color: #415A77; /* Azul escuro */
-    --background-dark: #1B263B;
-    --card-bg: #2A3E59;
-    --card-hover-bg: #1F334B;
-    --text-color: #c6c6c6;
+    --primary-color: #FFD700;
+    --secondary-color: #415A77;
+    --background-dark: #0F172A;
+    --card-bg: #1E293B;
+    --card-hover-bg: #243349;
+    --text-color: #d3d3d3;
     --positive-color: #3CCF4E;
     --negative-color: #FF4E4E;
+    --button-bg: #FFD700;
+    --button-hover: #e6c000;
 }
 
-/* BODY */
 body {
     background: linear-gradient(135deg, var(--background-dark), var(--secondary-color));
     color: var(--text-color);
@@ -31,48 +25,51 @@ body {
     padding: 30px;
 }
 
-/* CONTAINER PRINCIPAL */
 .dashboard-container {
     max-width: 900px;
     margin: 0 auto;
 }
 
-/* HEADER */
 .main-header {
     text-align: center;
     margin-bottom: 40px;
 }
 
 .main-header h1 {
-    font-size: 2em;
-    color: #f0f0f0;
-    text-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    font-size: 2.2em;
+    color: #fff;
+    letter-spacing: 1px;
 }
 
-/* SEÇÃO DE EXTRATO */
 .extrato-section {
     background-color: var(--card-bg);
-    padding: 25px;
-    border-radius: 12px;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.35);
 }
 
-/* LISTA DE TRANSFERÊNCIAS */
 .extrato-list {
     list-style: none;
 }
 
 .extrato-list li {
     background-color: var(--card-hover-bg);
-    padding: 15px 18px;
-    margin-bottom: 12px;
-    border-radius: 8px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
-    transition: transform 0.2s, background-color 0.3s;
+    padding: 18px 20px;
+    margin-bottom: 14px;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+    transition: 0.25s ease;
+    font-size: 1.05em;
+}
+
+.extrato-list li:hover {
+    transform: translateY(-2px);
+    background-color: #2d4363;
 }
 
 .extrato-list strong {
     color: var(--primary-color);
+    font-size: 1.04em;
 }
 
 .valor-positivo {
@@ -85,36 +82,52 @@ body {
     font-weight: bold;
 }
 
-/* STATUS */
-.extrato-list li em,
-.extrato-list li span.status {
-    font-style: italic;
-    color: #a9a9a9;
-}
-
-/* MENSAGEM DE VAZIO */
 .extrato-list li:last-child:only-child {
     text-align: center;
     color: #bbb;
     background: transparent;
     box-shadow: none;
+    padding: 20px;
 }
 
-/* RESPONSIVIDADE */
+.btn-voltar {
+    display: inline-block;
+    margin-top: 25px;
+    background-color: var(--button-bg);
+    color: #1B263B;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-weight: bold;
+    text-decoration: none;
+    transition: 0.3s;
+    font-size: 1.05em;
+}
+
+.btn-voltar:hover {
+    background-color: var(--button-hover);
+    transform: scale(1.03);
+}
+
 @media (max-width: 600px) {
     body {
         padding: 20px;
     }
 
     .main-header h1 {
-        font-size: 1.6em;
+        font-size: 1.7em;
     }
 
     .extrato-section {
-        padding: 18px;
+        padding: 22px;
     }
 
     .extrato-list li {
-        font-size: 0.95em;
+        font-size: 0.98em;
+        padding: 15px;
+    }
+
+    .btn-voltar {
+        width: 100%;
+        text-align: center;
     }
 }
